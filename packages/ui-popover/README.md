@@ -92,11 +92,13 @@ Run the following command from the root of your project:
 ```ts
  interface PopoverOptions {
     anchor: View;
+    point?: { x: number; y: number }; // point of the anchor (dips from its top left) to point at, instead of the whole view
     vertPos?: VerticalPosition;
     horizPos?: HorizontalPosition;
     x?: number;
     y?: number;
     fitInScreen?: boolean;
+    ignoreSafeArea?: boolean; // iOS, default true
     onDismiss?: Function;
 }
 ```

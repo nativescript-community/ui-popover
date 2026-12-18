@@ -57,6 +57,19 @@ public class RelativePopupWindow extends PopupWindow {
         int ALIGN_RIGHT = 4;
     }
 
+    private View anchor;
+    private int rectLeft;
+    private int rectTop;
+    private int rectRight;
+    private int rectBottom;
+    private @VerticalPosition int vertPos;
+    private @HorizontalPosition int horizPos;
+    private int offsetX;
+    private int offsetY;
+    private boolean fitInScreen;
+    private int shownWidth;
+    private int shownHeight;
+
     public RelativePopupWindow(Context context) {
         super(context);
     }
@@ -81,38 +94,110 @@ public class RelativePopupWindow extends PopupWindow {
             int y,
             boolean fitInScreen
     ) {
+        show(anchor, 0, 0, anchor.getWidth(), anchor.getHeight(), vertPos, horizPos, x, y, fitInScreen);
+    }
+
+    /**
+     * Same as showOnAnchor, with a point of the anchor View as anchor.
+     * @param pointX X of the point, in pixels from the left of the anchor View
+     * @param pointY Y of the point, in pixels from the top of the anchor View
+     */
+    public void showOnPoint(
+            @NonNull View anchor,
+            int pointX,
+            int pointY,
+            @VerticalPosition int vertPos,
+            @HorizontalPosition int horizPos,
+            int x,
+            int y,
+            boolean fitInScreen
+    ) {
+        show(anchor, pointX, pointY, pointX, pointY, vertPos, horizPos, x, y, fitInScreen);
+    }
+
+    /** The anchor is a rectangle of the anchor View: its left, top, right and bottom in the View. */
+    private void show(
+            View anchor,
+            int rectLeft,
+            int rectTop,
+            int rectRight,
+            int rectBottom,
+            @VerticalPosition int vertPos,
+            @HorizontalPosition int horizPos,
+            int x,
+            int y,
+            boolean fitInScreen
+    ) {
+        this.anchor = anchor;
+        this.rectLeft = rectLeft;
+        this.rectTop = rectTop;
+        this.rectRight = rectRight;
+        this.rectBottom = rectBottom;
+        this.vertPos = vertPos;
+        this.horizPos = horizPos;
+        this.offsetX = x;
+        this.offsetY = y;
+        this.fitInScreen = fitInScreen;
         setClippingEnabled(fitInScreen);
         final View contentView = getContentView();
         final Rect windowRect = new Rect();
         contentView.getWindowVisibleDisplayFrame(windowRect);
-        final int windowW = windowRect.width();
-        final int windowH = windowRect.height();
         contentView.measure(
-                makeDropDownMeasureSpec(getWidth(), windowW),
-                makeDropDownMeasureSpec(getHeight(), windowH)
+                makeDropDownMeasureSpec(getWidth(), windowRect.width()),
+                makeDropDownMeasureSpec(getHeight(), windowRect.height())
         );
-        final int measuredW = contentView.getMeasuredWidth();
-        final int measuredH = contentView.getMeasuredHeight();
-        setHeight(measuredH);
+        shownWidth = contentView.getMeasuredWidth();
+        shownHeight = contentView.getMeasuredHeight();
+        final int[] position = computePosition();
+        if (fitInScreen) {
+            PopupWindowCompat.showAsDropDown(this, anchor, position[0], position[1], Gravity.NO_GRAVITY);
+        } else {
+            showAtLocation(anchor, Gravity.NO_GRAVITY, position[0], position[1]);
+        }
+        // the window wraps its content and follows it when it changes size: the position follows the window
+        contentView.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View view, int left, int top, int right, int bottom, int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                final int width = right - left;
+                final int height = bottom - top;
+                if (isShowing() && (width != shownWidth || height != shownHeight)) {
+                    shownWidth = width;
+                    shownHeight = height;
+                    final int[] newPosition = computePosition();
+                    if (RelativePopupWindow.this.fitInScreen) {
+                        update(RelativePopupWindow.this.anchor, newPosition[0], newPosition[1], -1, -1);
+                    } else {
+                        update(newPosition[0], newPosition[1], -1, -1);
+                    }
+                }
+            }
+        });
+    }
+
+    /** The offsets for showAsDropDown (from the bottom left of the anchor) or the location in the window, for the size of the content shown. */
+    private int[] computePosition() {
+        final Rect windowRect = new Rect();
+        getContentView().getWindowVisibleDisplayFrame(windowRect);
+        final int windowH = windowRect.height();
+        final int anchorW = rectRight - rectLeft;
+        final int anchorH = rectBottom - rectTop;
         final int[] anchorLocation = new int[2];
         anchor.getLocationInWindow(anchorLocation);
-        final int anchorBottom = anchorLocation[1] + anchor.getHeight();
-        if (!fitInScreen) {
-            x += anchorLocation[0];
-            y += anchorBottom;
-        }
+        final int anchorBottom = anchorLocation[1] + rectBottom;
+        int x = offsetX;
+        int y = offsetY;
         switch (vertPos) {
             case VerticalPosition.ABOVE:
-                y -= measuredH + anchor.getHeight();
+                y -= shownHeight + anchorH;
                 break;
             case VerticalPosition.ALIGN_BOTTOM:
-                y -= measuredH;
+                y -= shownHeight;
                 break;
             case VerticalPosition.CENTER:
-                y -= anchor.getHeight()/2 + measuredH/2;
+                y -= anchorH / 2 + shownHeight / 2;
                 break;
             case VerticalPosition.ALIGN_TOP:
-                y -= anchor.getHeight();
+                y -= anchorH;
                 break;
             case VerticalPosition.BELOW:
                 // Default position.
@@ -120,31 +205,30 @@ public class RelativePopupWindow extends PopupWindow {
         }
         switch (horizPos) {
             case HorizontalPosition.LEFT:
-                x -= measuredW;
+                x -= shownWidth;
                 break;
             case HorizontalPosition.ALIGN_RIGHT:
-                x -= measuredW - anchor.getWidth();
+                x -= shownWidth - anchorW;
                 break;
             case HorizontalPosition.CENTER:
-                x += anchor.getWidth()/2 - measuredW/2;
+                x += anchorW / 2 - shownWidth / 2;
                 break;
             case HorizontalPosition.ALIGN_LEFT:
                 // Default position.
                 break;
             case HorizontalPosition.RIGHT:
-                x += anchor.getWidth();
+                x += anchorW;
                 break;
         }
         if (fitInScreen) {
             if (y + anchorBottom < 0) {
                 y = -anchorBottom;
-            } else if (y + anchorBottom + measuredH > windowH) {
-                y = windowH - anchorBottom - measuredH;
+            } else if (y + anchorBottom + shownHeight > windowH) {
+                y = windowH - anchorBottom - shownHeight;
             }
-            PopupWindowCompat.showAsDropDown(this, anchor, x, y, Gravity.NO_GRAVITY);
-        } else {
-            showAtLocation(anchor, Gravity.NO_GRAVITY, x, y);
+            return new int[] { x + rectLeft, y + rectBottom - anchor.getHeight() };
         }
+        return new int[] { x + anchorLocation[0] + rectLeft, y + anchorBottom };
     }
 
     private static int makeDropDownMeasureSpec(int measureSpec, int maxSize) {

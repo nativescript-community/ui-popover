@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.3.0](https://github.com/nativescript-community/ui-popover/compare/v0.2.0...v0.3.0) (2026-12-19)
+
+### Features
+
+* resize to content, anchor at a point, ignore the safe area ([6fa8365](https://github.com/nativescript-community/ui-popover/commit/6fa83656c3db067c693e58a1c32cc3565fbf77f0))
+
 ## [0.2.0](https://github.com/nativescript-community/ui-popover/compare/v0.1.22...v0.2.0) (2026-11-26)
 
 ### Features

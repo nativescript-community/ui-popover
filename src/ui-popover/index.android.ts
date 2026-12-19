@@ -1,11 +1,11 @@
-import { Application, View } from '@nativescript/core';
+import { Application, Utils, View } from '@nativescript/core';
 import { HorizontalPosition, PopoverOptions, VerticalPosition, _commonPopoverDismissed, _commonShowNativePopover } from '.';
 
 export * from './index.common';
 
 export function showPopover(
     view: View,
-    { anchor, vertPos = VerticalPosition.BELOW, horizPos = HorizontalPosition.CENTER, x = 0, y = 0, fitInScreen = true, onDismiss, outsideTouchable = true, focusable = true }: PopoverOptions
+    { anchor, point, vertPos = VerticalPosition.BELOW, horizPos = HorizontalPosition.CENTER, x = 0, y = 0, fitInScreen = true, onDismiss, outsideTouchable = true, focusable = true }: PopoverOptions
 ) {
     const context = anchor._context;
     _commonShowNativePopover(view);
@@ -35,7 +35,11 @@ export function showPopover(
             }
         })
     );
-    (window as any).showOnAnchor(anchor.nativeViewProtected, vertPos, horizPos, x, y, fitInScreen);
+    if (point) {
+        (window as any).showOnPoint(anchor.nativeViewProtected, Utils.layout.toDevicePixels(point.x), Utils.layout.toDevicePixels(point.y), vertPos, horizPos, x, y, fitInScreen);
+    } else {
+        (window as any).showOnAnchor(anchor.nativeViewProtected, vertPos, horizPos, x, y, fitInScreen);
+    }
     return {
         android: window,
         close: async (r) => {
